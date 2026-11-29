@@ -10,7 +10,7 @@ author = "magocoder-yo"
 author_email = "magoyo247@gmail.com"
 
 [tool.briefcase.app.bookcharityapp]
-formal_name = "Book Charity App"
+formal_name = "DonationLib"
 description = "Connects donated books from owner to owner!"
 long_description = """More details about the app should go here.
 """

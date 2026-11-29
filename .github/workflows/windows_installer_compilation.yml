@@ -15,9 +15,9 @@ jobs:
        with:
         python-version: "3.12.10"
      - run: pip install -r requirements.txt
-     - run: briefcase create && briefcase build && briefcase package
+     - run: briefcase create && briefcase build && briefcase package --adhoc-sign
        working-directory: ./bookcharityapp
      - uses: actions/upload-artifact@v7.0.1
        with:
         name: DonationLib-installer
-        path: ./bookcharityapp/dist/Book Charity App-0.0.1.msi
+        path: ./bookcharityapp/dist/DonationLib-0.0.1.msi
