@@ -1,0 +1,23 @@
+name: Build Front-End Installer for Windows
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+     - uses: actions/checkout@v7.0.1
+     - uses: actions/setup-python@v7.1.0
+       with:
+        python-version: "3.12.10"
+     - run: pip install -r requirements.txt
+     - run: cd bookcharityapp
+     - run: briefcase create && briefcase build && briefcase package
+     - uses: actions/upload-artifact@v7.0.1
+       with:
+        name: DonationLib-installer
+        path: dist/bookcharityapp.exe
