@@ -242,7 +242,8 @@ class LibraryPage:
     def show_books_from_cache(self):
         self.book_container.clear()
         book_cache_path = Path(__file__).parent / "res/cache_data/book_cache.json"
-        
+
+        book_cache_path.parent.mkdir(parents=True, exist_ok=True)
         book_cache_path.touch()
 
         response = requests.get(f"https://{SERVER_URL}/user/{self.userID}/books").json()
