@@ -14,7 +14,8 @@ jobs:
      - uses: actions/setup-python@v7.1.0
        with:
         python-version: "3.12.10"
-     - run: pip install -r requirements.txt
+     - run: pip install briefcase requests
+     - run: mkdir ./bookcharityapp/src/bookcharityapp/res/cache_data
      - run: briefcase create && briefcase build && briefcase package --adhoc-sign
        working-directory: ./bookcharityapp
      - uses: actions/upload-artifact@v7.0.1
