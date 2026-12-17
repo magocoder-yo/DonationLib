@@ -48,6 +48,8 @@ class User(db.Model):
     school = db.Column(db.String(200))
     city = db.Column(db.String(150), nullable=False)
 
+    account_type = db.Column(db.String(30), nullable=False, server_default="student")
+
     owned_books = db.relationship("Book", back_populates="owner", cascade="all, delete-orphan")
 
     password_hash = db.Column(db.String(128))

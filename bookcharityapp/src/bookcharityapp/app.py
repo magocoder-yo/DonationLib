@@ -6,7 +6,7 @@ import json
 
 from pathlib import Path
 
-SERVER_URL = "https://donationlib-production-92126518.up.railway.app"
+SERVER_URL = "http://127.0.0.1:5000"
 
 class BookCharityApp(toga.App):
     def startup(self):
@@ -138,6 +138,13 @@ class BookCharityApp(toga.App):
         self.title_label = toga.Label("User Creation", font_weight="bold", font_size=23, align_items="center", text_align="center", margin=(10,10))
         self.main_box.add(self.title_label)
 
+        #Account type box
+        self.account_type_box = toga.Box(direction=ROW, margin=(10,10))
+        self.account_type_label = toga.Label("Choose your account type: ")
+        self.account_type_input = toga.Selection(items=[{'formal_name': "Student - Can receive AND donate books, but school and grade info is required", 'name': "student"}, {'formal_name': "Donator - Can ONLY donate books, but school and grade info are NOT NEEDED", 'name': "donator"}, {'formal_name': "School Administrator - Creates and manages a school, ADMINISTRATIVE USE ONLY", 'name': "schoolAdmin"}], accessor='formal_name')
+        self.account_type_box.add(self.account_type_label)
+        self.account_type_box.add(self.account_type_input)
+
         #Account name box
         self.account_name_box = toga.Box(direction=ROW, margin=(10,10))
         self.account_name_label = toga.Label("Please enter your name:")
@@ -174,6 +181,7 @@ class BookCharityApp(toga.App):
         self.account_pw_box.add(self.account_pw_input)
 
         #Add all to main box
+        self.main_box.add(self.account_type_box)
         self.main_box.add(self.account_name_box)
         self.main_box.add(self.account_grade_level_box)
         self.main_box.add(self.account_school_box)
