@@ -51,7 +51,7 @@ class BookCharityApp(toga.App):
         user_login_button = toga.Button("Confirm", on_press=self.verify_user, background_color=rgb(100, 100, 250), color=rgb(255, 255, 255), align_items="center", text_align="center", font_size=15, font_weight="bold", margin=(10,0))
 
         #Create Account Button
-        create_account_button = toga.Button("Create an Account", on_press=self.create_account, background_color=rgb(220, 220, 220), align_items="center", text_align="center")
+        create_account_button = toga.Button("Create an Account", on_press=self.choose_account_type_on_creation, background_color=rgb(220, 220, 220), align_items="center", text_align="center")
 
         self.user_login_box.add(user_login_label_main)
         self.user_login_box.add(user_login_id_box)
@@ -109,9 +109,9 @@ class BookCharityApp(toga.App):
             )
             return
         
-        params = {'userid': userID, 'password': userPW}
+        login_info = {'userid': userID, 'password': userPW}
 
-        response = requests.post(f"{SERVER_URL}/authuser", params=params)
+        response = requests.post(f"{SERVER_URL}/authuser", json=login_info)
 
         if response.status_code == 401:
             #Invalid credentials
@@ -132,18 +132,60 @@ class BookCharityApp(toga.App):
                 toga.InfoDialog("Unknown Error", "An unexpected error/result occurred, please try again later!")
             )
 
+    async def choose_account_type_on_creation(self, widget):
+        self.main_box.clear()
+
+        self.title_label = toga.Label("Set Account Type", font_weight="bold", font_size=23, align_items="center", text_align="center", margin=(10,10))
+        self.main_box.add(self.title_label)
+
+        #Account types info
+        self.account_types_info_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.account_types_info_label = toga.Label("Below is information about each type of account:", font_weight="bold", font_size=10)
+        self.account_types_info_box.add(self.account_types_info_label)
+        self.main_box.add(self.account_types_info_box)
+
+        #Student info
+        self.student_info_box = toga.Box(direction=ROW, margin=(10,0))
+        self.student_info_label = toga.Label("Student:", font_weight="bold")
+        self.student_info_content = toga.Label("They can receive AND donate books, but school and grade\ninfo are required. This is for students enrolled in a school.", flex=1)
+        self.student_info_box.add(self.student_info_label)
+        self.student_info_box.add(self.student_info_content)
+        self.account_types_info_box.add(self.student_info_box)
+
+        #Donator info
+        self.donator_info_box = toga.Box(direction=ROW, margin=(10,0))
+        self.donator_info_label = toga.Label("Donator:", font_weight="bold")
+        self.donator_info_content = toga.Label("They can ONLY donate books, but school and grade info\nare NOT required. This is for anyone who wants to donate\nbooks.", flex=1)
+        self.donator_info_box.add(self.donator_info_label)
+        self.donator_info_box.add(self.donator_info_content)
+        self.account_types_info_box.add(self.donator_info_box)
+
+        #School Admin info
+        self.schoolAdmin_info_box = toga.Box(direction=ROW, margin=(10,0))
+        self.schoolAdmin_info_label = toga.Label("School Admin:", font_weight="bold")
+        self.schoolAdmin_info_content = toga.Label("Creates and manages a school. These are ONLY FOR\nSCHOOL ADMINISTRATORS.", flex=1)
+        self.schoolAdmin_info_box.add(self.schoolAdmin_info_label)
+        self.schoolAdmin_info_box.add(self.schoolAdmin_info_content)
+        self.account_types_info_box.add(self.schoolAdmin_info_box)
+
+        #Set Account Type
+        self.set_account_type_box = toga.Box(direction=ROW, margin=(15,15))
+        self.set_account_type_label = toga.Label("Set your account type: ", font_weight="bold", font_size=11)
+        self.set_account_type_input = toga.Selection(items=[{'formal_name': "Student", 'name': "student"}, {'formal_name': "Donator", 'name': "donator"}, {'formal_name': "School Admin", 'name': "schoolAdmin"}], accessor='formal_name')
+        self.set_account_type_box.add(self.set_account_type_label)
+        self.set_account_type_box.add(self.set_account_type_input)
+        self.main_box.add(self.set_account_type_box)
+
+        self.confirm_continue_account_creation_button = toga.Button("Continue with this Account Type", on_press=self.create_account, align_items="center", text_align="center", margin=(0,10))
+        self.main_box.add(self.confirm_continue_account_creation_button)
+
     async def create_account(self, widget):
         self.main_box.clear()
 
+        self.account_type = self.set_account_type_input.value.name
+
         self.title_label = toga.Label("User Creation", font_weight="bold", font_size=23, align_items="center", text_align="center", margin=(10,10))
         self.main_box.add(self.title_label)
-
-        #Account type box
-        self.account_type_box = toga.Box(direction=ROW, margin=(10,10))
-        self.account_type_label = toga.Label("Choose your account type: ")
-        self.account_type_input = toga.Selection(items=[{'formal_name': "Student - Can receive AND donate books, but school and grade info is required", 'name': "student"}, {'formal_name': "Donator - Can ONLY donate books, but school and grade info are NOT NEEDED", 'name': "donator"}, {'formal_name': "School Administrator - Creates and manages a school, ADMINISTRATIVE USE ONLY", 'name': "schoolAdmin"}], accessor='formal_name')
-        self.account_type_box.add(self.account_type_label)
-        self.account_type_box.add(self.account_type_input)
 
         #Account name box
         self.account_name_box = toga.Box(direction=ROW, margin=(10,10))
@@ -151,27 +193,33 @@ class BookCharityApp(toga.App):
         self.account_name_input = toga.TextInput()
         self.account_name_box.add(self.account_name_label)
         self.account_name_box.add(self.account_name_input)
+        self.main_box.add(self.account_name_box)
 
-        #Account grade level box
-        self.account_grade_level_box = toga.Box(direction=ROW, margin=(10,10))
-        self.account_grade_level_label = toga.Label("Please enter your grade level:")
-        self.account_grade_level_input = toga.TextInput()
-        self.account_grade_level_box.add(self.account_grade_level_label)
-        self.account_grade_level_box.add(self.account_grade_level_input)
+        if self.account_type == "student":
+            #Account grade level box
+            self.account_grade_level_box = toga.Box(direction=ROW, margin=(10,10))
+            self.account_grade_level_label = toga.Label("Please enter your grade level:")
+            self.account_grade_level_input = toga.TextInput()
+            self.account_grade_level_box.add(self.account_grade_level_label)
+            self.account_grade_level_box.add(self.account_grade_level_input)
 
-        #Account school box
-        self.account_school_box = toga.Box(direction=ROW, margin=(10,10))
-        self.account_school_label = toga.Label("Please enter your school (with capitalization and in full form):")
-        self.account_school_input = toga.TextInput()
-        self.account_school_box.add(self.account_school_label)
-        self.account_school_box.add(self.account_school_input)
+            #Account school box
+            self.account_school_box = toga.Box(direction=ROW, margin=(10,10))
+            self.account_school_label = toga.Label("Please enter your school (with capitalization and in full form):")
+            self.account_school_input = toga.TextInput()
+            self.account_school_box.add(self.account_school_label)
+            self.account_school_box.add(self.account_school_input)
+
+            self.main_box.add(self.account_grade_level_box)
+            self.main_box.add(self.account_school_box)
 
         #Account city box
         self.account_city_box = toga.Box(direction=ROW, margin=(10,10))
-        self.account_city_label = toga.Label("Please enter your city (with capitalization and in full form):")
+        self.account_city_label = toga.Label("Please enter your city of residence (with capitalization and in full form):")
         self.account_city_input = toga.TextInput()
         self.account_city_box.add(self.account_city_label)
         self.account_city_box.add(self.account_city_input)
+        self.main_box.add(self.account_city_box)
 
         #Account password box
         self.account_pw_box = toga.Box(direction=ROW, margin=(10,10))
@@ -179,27 +227,87 @@ class BookCharityApp(toga.App):
         self.account_pw_input = toga.PasswordInput()
         self.account_pw_box.add(self.account_pw_label)
         self.account_pw_box.add(self.account_pw_input)
-
-        #Add all to main box
-        self.main_box.add(self.account_type_box)
-        self.main_box.add(self.account_name_box)
-        self.main_box.add(self.account_grade_level_box)
-        self.main_box.add(self.account_school_box)
-        self.main_box.add(self.account_city_box)
         self.main_box.add(self.account_pw_box)
 
-        self.confirm_create_account_button = toga.Button("Create Account", on_press=self.confirm_create_account, align_items="center", text_align="center")
-        self.main_box.add(self.confirm_create_account_button)
+        if not self.account_type == "schoolAdmin":
+            self.confirm_create_account_button = toga.Button("Create Account", on_press=self.confirm_create_account, align_items="center", text_align="center", margin=(0,10))
+            self.main_box.add(self.confirm_create_account_button)
+        else:
+            self.setup_school_button = toga.Button("Continue to School Setup", on_press=self.setup_school, align_items="center", text_align="center", margin=(0,10))
+            self.main_box.add(self.setup_school_button)
+
+    async def setup_school(self, widget):
+        self.main_box.clear()
+
+        self.title_label = toga.Label("Set Up School", font_weight="bold", font_size=23, align_items="center", text_align="center", margin=(10,10))
+        self.main_box.add(self.title_label)
+
+        #School Name Box
+        self.school_name_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.school_name_label = toga.Label("Please enter the full name of your school with capitalization below:")
+        self.school_name_input = toga.TextInput(placeholder="e.g. The Best School Ever")
+        self.school_name_box.add(self.school_name_label)
+        self.school_name_box.add(self.school_name_input)
+
+        #School Address Box
+        self.school_address_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.school_address_label = toga.Label("Please enter the address of your school (1st line only) below:")
+        self.school_address_input = toga.TextInput(placeholder="e.g. 123 Example Street")
+        self.school_address_box.add(self.school_address_label)
+        self.school_address_box.add(self.school_address_input)
+
+        #School Variations Box
+        self.school_variations_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.school_variations_label = toga.Label("Please enter any other ways of referencing your school like\nacronyms (not case-sensitive but is semicolon-delimited) that are\noften used instead of the full name below:")
+        self.school_variations_input = toga.TextInput(placeholder="e.g. TBSE;The BSE;Best School Ever")
+        self.school_variations_box.add(self.school_variations_label)
+        self.school_variations_box.add(self.school_variations_input)
+
+        #School Phone Box
+        self.school_phone_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.school_phone_label = toga.Label("Please enter your school's phone number below:")
+        self.school_phone_input = toga.TextInput(placeholder="e.g. +1(876) 123-4567")
+        self.school_phone_box.add(self.school_phone_label)
+        self.school_phone_box.add(self.school_phone_input)
+
+        #School Email Box
+        self.school_email_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.school_email_label = toga.Label("Please enter your school's email address below:")
+        self.school_email_input = toga.TextInput(placeholder="e.g. example@example.com")
+        self.school_email_box.add(self.school_email_label)
+        self.school_email_box.add(self.school_email_input)
+
+        #School Website Box
+        self.school_website_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.school_website_label = toga.Label("Please enter your school's website URL if it has one below:")
+        self.school_website_input = toga.TextInput(placeholder="e.g. https://www.example.com/")
+        self.school_website_box.add(self.school_website_label)
+        self.school_website_box.add(self.school_website_input)
+
+        #Add all boxes to main_box
+        self.main_box.add(self.school_name_box)
+        self.main_box.add(self.school_address_box)
+        self.main_box.add(self.school_variations_box)
+        self.main_box.add(self.school_phone_box)
+        self.main_box.add(self.school_email_box)
+        self.main_box.add(self.school_website_box)
+
+        self.finalize_schoolAdmin_setup_button = toga.Button("Compete Setup", on_press=self.confirm_create_schoolAdmin_account, align_items="center", text_align="center", margin=(0,10))
+        self.main_box.add(self.finalize_schoolAdmin_setup_button)
 
     async def confirm_create_account(self, widget):
-        request_params = {}
-        request_params["name"] = self.account_name_input.value
-        request_params["grade_level"] = self.account_grade_level_input.value
-        request_params["school"] = self.account_school_input.value
-        request_params["city"] = self.account_city_input.value
-        request_params["password"] = self.account_pw_input.value
+        account_info = {}
 
-        response = requests.post(f"{SERVER_URL}/adduser", params=request_params)
+        account_info["name"] = self.account_name_input.value
+        account_info["city"] = self.account_city_input.value
+        account_info["password"] = self.account_pw_input.value
+        account_info["account_type"] = self.account_type
+
+        if self.account_type == "student":
+            account_info["grade_level"] = self.account_grade_level_input.value
+            account_info["school"] = self.account_school_input.value
+
+        response = requests.post(f"{SERVER_URL}/adduser", json=account_info)
 
         if response.status_code == 201:
             result = response.json()
@@ -208,6 +316,9 @@ class BookCharityApp(toga.App):
                 toga.InfoDialog("Account Creation Successful", f"Congratulations, you successfully created an account! IMPORTANT: You will log in using your user ID, which is the following: {user_id}")
             )
             self.load_user_login()
+
+    async def confirm_create_schoolAdmin_account(self, widget):
+        pass
 
 class HomePage:
     def __init__(self, userID, main_page_box, app):

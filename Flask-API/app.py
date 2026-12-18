@@ -54,6 +54,18 @@ class User(db.Model):
 
     password_hash = db.Column(db.String(128))
 
+class School(db.Model):
+    __tablename__ = "schools"
+
+    id = db.Column(db.Integer, primary_key=True, nullable=False)
+    name = db.Column(db.String(200), nullable=False)
+    address = db.Column(db.String(300))
+    phone = db.Column(db.String(20))
+    email = db.Column(db.String(150))
+    website = db.Column(db.String(200))
+
+    aliases = db.Column(db.String(750))
+
 #Marshmallow Schemas
 class BookSchema(Schema):
     id = fields.Int()
@@ -227,8 +239,9 @@ def get_user_info(user_id):
 
 @app.route("/authuser", methods=["POST"])
 def authuser():
-    userid = int(request.args.get("userid"))
-    password = str(request.args.get("password"))
+    credentials = request.get_json()
+    userid = int(credentials.get("userid"))
+    password = str(credentials.get("password"))
 
     if not userid or not password:
         return {"error": "Not all required data provided"}, 400
