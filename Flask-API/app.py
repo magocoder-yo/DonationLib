@@ -247,6 +247,10 @@ def authuser():
         return {"error": "Not all required data provided"}, 400
 
     user = db.session.get(User, userid)
+
+    if not user:
+        return {"error": "Invalid credentials"}, 401
+    
     pw_hash = user.password_hash
 
     try:
