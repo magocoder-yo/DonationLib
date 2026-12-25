@@ -126,7 +126,41 @@ def authenticate_user(id, pw):
     
     return {'status': "success"}
 
+def match_schools(input_str, city):
+    schools = School.query.filter_by(city=city).all()
+
+    for school in schools:
+        name = school.name
+
+        success_return_value = [school.id, name, school.address]
+
+        if input_str == name:
+            return success_return_value
+
+        if school.aliases:
+            aliases = school.aliases.split(";")
+            for alias in aliases:
+                if input_str == alias:
+                    return success_return_value
+
+    return [None]
+
 #Define endpoints
+@app.route("/check_school", methods=["POST"])
+def check_school():
+    school_info = request.get_json()
+
+    informal_name = str(school_info.get("school_input_name"))
+    city = str(school_info.get("city"))
+
+    result = match_schools(informal_name, city)
+
+    if result[0]:
+        #Found a matching school
+        return {'status': "Success", 'school_data': result}, 200
+    else:
+        return {'status': "Not found"}, 404
+
 @app.route("/adduser", methods=["POST"])
 def create_new_user():
     user_info = request.get_json()
@@ -153,6 +187,10 @@ def create_new_user():
     if account_type == "student":
         school = str(user_info.get("school"))
         grade_level = int(user_info.get("grade_level"))
+        school_id = int(user_info.get("school_id"))
+
+        if db.session.get(School, school_id).name != school:
+            return {"error": "Supplied school ID doesn't correspond with name"}, 400
 
         new_user = User(
             id = user_id,
@@ -167,6 +205,7 @@ def create_new_user():
             id = user_id,
             name = name,
             city = city,
+            account_type = account_type,
             password_hash = password_hash
         )
 
@@ -186,6 +225,7 @@ def create_new_school():
     city = str(school_info.get("city"))
     phone = str(school_info.get("phone"))
     email = str(school_info.get("email"))
+    schoolAdminID = int(school_info.get("schoolAdminID"))
 
     #Verify basic school information existence
     if not name or not address or not city or not phone or not email:
@@ -212,14 +252,20 @@ def create_new_school():
         address = address,
         city = city,
         phone = phone,
-        email = email
+        email = email,
+        schoolAdminID = schoolAdminID
     )
 
     #Add optional fields to the school
-    if aliases:
+    try:
         new_school.aliases = aliases
-    if website:
+    except UnboundLocalError:
+        pass
+
+    try:
         new_school.website = website
+    except UnboundLocalError:
+        pass
 
     #Add school to DB
     db.session.add(new_school)

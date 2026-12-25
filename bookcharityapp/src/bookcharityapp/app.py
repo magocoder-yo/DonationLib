@@ -178,7 +178,7 @@ class BookCharityApp(toga.App):
         #Account name box
         self.account_name_box = toga.Box(direction=ROW, margin=(10,10))
         self.account_name_label = toga.Label("Please enter your name:")
-        self.account_name_input = toga.TextInput()
+        self.account_name_input = toga.TextInput(placeholder="e.g. John Doe")
         self.account_name_box.add(self.account_name_label)
         self.account_name_box.add(self.account_name_input)
         self.main_box.add(self.account_name_box)
@@ -187,24 +187,32 @@ class BookCharityApp(toga.App):
             #Account grade level box
             self.account_grade_level_box = toga.Box(direction=ROW, margin=(10,10))
             self.account_grade_level_label = toga.Label("Please enter your grade level:")
-            self.account_grade_level_input = toga.TextInput()
+            self.account_grade_level_input = toga.TextInput(placeholder="e.g. 11")
             self.account_grade_level_box.add(self.account_grade_level_label)
             self.account_grade_level_box.add(self.account_grade_level_input)
 
             #Account school box
             self.account_school_box = toga.Box(direction=ROW, margin=(10,10))
-            self.account_school_label = toga.Label("Please enter your school (with capitalization and in full form):")
-            self.account_school_input = toga.TextInput()
+            self.account_school_label = toga.Label("Please enter your school name:")
+            self.account_school_input = toga.TextInput(placeholder="e.g. The Best School Ever")
             self.account_school_box.add(self.account_school_label)
             self.account_school_box.add(self.account_school_input)
 
+            #Account city school box
+            self.account_city_school_box = toga.Box(direction=ROW, margin=(10,10))
+            self.account_city_school_label = toga.Label("Please enter the city your school is located in if different\nfrom your city of residence (Optional):")
+            self.account_city_school_input = toga.TextInput(placeholder="e.g. Falmouth")
+            self.account_city_school_box.add(self.account_city_school_label)
+            self.account_city_school_box.add(self.account_city_school_input)
+
             self.main_box.add(self.account_grade_level_box)
             self.main_box.add(self.account_school_box)
+            self.main_box.add(self.account_city_school_box)
 
         #Account city box
         self.account_city_box = toga.Box(direction=ROW, margin=(10,10))
         self.account_city_label = toga.Label("Please enter your city of residence (with capitalization and in full form):")
-        self.account_city_input = toga.TextInput()
+        self.account_city_input = toga.TextInput(placeholder="e.g. Montego Bay")
         self.account_city_box.add(self.account_city_label)
         self.account_city_box.add(self.account_city_input)
         self.main_box.add(self.account_city_box)
@@ -306,10 +314,31 @@ class BookCharityApp(toga.App):
         if self.account_type == "student":
             account_info["grade_level"] = self.account_grade_level_input.value
             account_info["school"] = self.account_school_input.value
-        
+
             if not self.account_grade_level_input.value or not self.account_school_input.value:
                 await self.main_window.dialog(toga.InfoDialog("Bad Input", "Not all the required information has been entered, please fill out all fields!"))
                 return
+
+            if self.account_city_school_input.value:
+                school_location = self.account_city_school_input.value
+            else:
+                school_location = self.account_city_input.value
+
+            school_matching_data = {'school_input_name': self.account_school_input.value, 'city': school_location}
+            match_school_response = requests.post(f"{SERVER_URL}/check_school", json=school_matching_data)
+
+            school_identified = False
+            if match_school_response.status_code == 200:
+                school_info = match_school_response.json().get('school_data')
+                school_identified = await self.main_window.dialog(toga.QuestionDialog("School Identification", f"Is this your school? School info:\nID: {int(school_info[0])}\nName: {str(school_info[1])}\nAddress: {str(school_info[2])}"))
+
+            if not school_identified or match_school_response.status_code == 404:
+                await self.main_window.dialog(toga.InfoDialog("Error", "We couldn't find your school, make sure you're spelling it right with correct capitalization!"))
+                return
+
+            self.account_school_input.value = school_info[1]
+            account_info["school"] = school_info[1]
+            account_info["school_id"] = int(school_info[0])
 
         response = requests.post(f"{SERVER_URL}/adduser", json=account_info)
 
