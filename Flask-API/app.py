@@ -60,11 +60,17 @@ class School(db.Model):
     id = db.Column(db.Integer, primary_key=True, nullable=False)
     name = db.Column(db.String(200), nullable=False)
     address = db.Column(db.String(300))
+    city = db.Column(db.String(150))
     phone = db.Column(db.String(20))
     email = db.Column(db.String(150))
     website = db.Column(db.String(200))
 
     aliases = db.Column(db.String(750))
+
+    schoolAdminID = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id")
+    )
 
 #Marshmallow Schemas
 class BookSchema(Schema):
@@ -85,30 +91,46 @@ class UserSchema(Schema):
     school = fields.Str()
     city = fields.Str()
 
+class SchoolSchema(Schema):
+    id = fields.Int()
+    name = fields.Str()
+    address = fields.Str()
+    city = fields.Str()
+    phone = fields.Str()
+    email = fields.Str()
+    website = fields.Str()
+    aliases = fields.Str()
+
+    schoolAdminID = fields.Int()
+
 bookschema = BookSchema()
 userschema = UserSchema()
+schoolschema = SchoolSchema()
 
 #Define endpoints
 @app.route("/adduser", methods=["POST"])
 def create_new_user():
     user_info = request.get_json()
 
+    #Gather basic account information
     name = str(user_info.get("name"))
     city = str(user_info.get("city"))
     account_type = str(user_info.get("account_type"))
     
     password_hash = ph.hash(user_info.get("password"))
 
+    #Verify basic account information existence
     if not name or not city or not password_hash:
         return {"error": "Not all required fields provided"}, 400
 
-    prev_user_id = db.session.query(db.func.max(User.id)).scalar()
-    
+    #Get the correct user ID
+    prev_user_id = db.session.query(db.func.max(User.id)).scalar() 
     if prev_user_id is None:
         user_id = 1
     else:
         user_id = prev_user_id + 1
 
+    #Create user based on account type
     if account_type == "student":
         school = str(user_info.get("school"))
         grade_level = int(user_info.get("grade_level"))
@@ -129,6 +151,7 @@ def create_new_user():
             password_hash = password_hash
         )
 
+    #Add user to DB
     db.session.add(new_user)
     db.session.commit()
 
@@ -138,9 +161,52 @@ def create_new_user():
 def create_new_school():
     school_info = request.get_json()
 
+    #Gather basic school information
     name = str(school_info.get("name"))
+    address = str(school_info.get("address"))
     city = str(school_info.get("city"))
+    phone = str(school_info.get("phone"))
+    email = str(school_info.get("email"))
 
+    #Verify basic school information existence
+    if not name or not address or not city or not phone or not email:
+        return {"error": "Not all required fields provided"}, 400
+
+    #Get additional optional school information if available
+    if school_info.get("variations"):
+        aliases = str(school_info.get("variations"))
+
+    if school_info.get("website"):
+        website = str(school_info.get("website"))
+
+    #Get the correct school ID
+    prev_school_id = db.session.query(db.func.max(School.id)).scalar()
+    if prev_school_id is None:
+        school_id = 1
+    else:
+        school_id = prev_school_id + 1
+
+    #Create the school
+    new_school = School(
+        id = school_id,
+        name = name,
+        address = address,
+        city = city,
+        phone = phone,
+        email = email
+    )
+
+    #Add optional fields to the school
+    if aliases:
+        new_school.aliases = aliases
+    if website:
+        new_school.website = website
+
+    #Add school to DB
+    db.session.add(new_school)
+    db.session.commit()
+
+    return {"message": "School added successfully", "school_id": school_id}, 201    
 
 @app.route("/user/<int:user_id>/addbook", methods=["POST"])
 def add_book_to_user(user_id):

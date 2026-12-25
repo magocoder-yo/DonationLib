@@ -243,9 +243,16 @@ class BookCharityApp(toga.App):
         self.school_address_box.add(self.school_address_label)
         self.school_address_box.add(self.school_address_input)
 
+        #School City Box
+        self.school_city_box = toga.Box(direction=COLUMN, margin=(10,10))
+        self.school_city_label = toga.Label("Please enter the city your school is located in with correct capitalization:")
+        self.school_city_input = toga.TextInput(placeholder="e.g. Montego Bay")
+        self.school_city_box.add(self.school_city_label)
+        self.school_city_box.add(self.school_city_input)
+
         #School Variations Box
         self.school_variations_box = toga.Box(direction=COLUMN, margin=(10,10))
-        self.school_variations_label = toga.Label("Please enter any other ways of referencing your school like\nacronyms (not case-sensitive but is semicolon-delimited) that are\noften used instead of the full name below:")
+        self.school_variations_label = toga.Label("Please enter any other ways of referencing your school like\nacronyms (not case-sensitive but is semicolon-delimited) that are\noften used instead of the full name below (Optional):")
         self.school_variations_input = toga.TextInput(placeholder="e.g. TBSE;The BSE;Best School Ever")
         self.school_variations_box.add(self.school_variations_label)
         self.school_variations_box.add(self.school_variations_input)
@@ -266,7 +273,7 @@ class BookCharityApp(toga.App):
 
         #School Website Box
         self.school_website_box = toga.Box(direction=COLUMN, margin=(10,10))
-        self.school_website_label = toga.Label("Please enter your school's website URL if it has one below:")
+        self.school_website_label = toga.Label("Please enter your school's website URL if it has one below (Optional):")
         self.school_website_input = toga.TextInput(placeholder="e.g. https://www.example.com/")
         self.school_website_box.add(self.school_website_label)
         self.school_website_box.add(self.school_website_input)
@@ -274,6 +281,7 @@ class BookCharityApp(toga.App):
         #Add all boxes to main_box
         self.main_box.add(self.school_name_box)
         self.main_box.add(self.school_address_box)
+        self.main_box.add(self.school_city_box)
         self.main_box.add(self.school_variations_box)
         self.main_box.add(self.school_phone_box)
         self.main_box.add(self.school_email_box)
@@ -321,6 +329,7 @@ class BookCharityApp(toga.App):
 
         school_info["name"] = self.school_name_input.value
         school_info["address"] = self.school_address_input.value
+        school_info["city"] = self.school_city_input.value
         school_info["phone"] = self.school_phone_input.value
         school_info["email"] = self.school_email_input.value
 
@@ -333,6 +342,7 @@ class BookCharityApp(toga.App):
         if not self.account_created:
             if not self.account_name_input.value or not self.account_city_input.value or not self.account_pw_input.value:
                 await self.main_window.dialog(toga.InfoDialog("Bad Input", "Not all the required information has been entered, please fill out all fields!"))
+                await self.create_account(None)
                 return
             
             account_response = requests.post(f"{SERVER_URL}/adduser", json=account_info)
@@ -343,8 +353,19 @@ class BookCharityApp(toga.App):
                 self.account_created = True
                 self.schoolAdminID = user_id
 
-        school_info["schoolAdminID"] = self.schoolAdminid
+        school_info["schoolAdminID"] = self.schoolAdminID
+
+        if not self.school_name_input.value or not self.school_address_input.value or not self.school_city_input.value or not self.school_phone_input.value or not self.school_email_input.value:
+            await self.main_window.dialog(toga.InfoDialog("Bad Input", "Not all the required information has been entered, please fill out all fields!"))
+            return
+        
         school_response = requests.post(f"{SERVER_URL}/addschool", json=school_info)
+
+        if school_response.status_code == 201:
+            school_id = school_response.json().get("school_id")
+            await self.main_window.dialog(toga.InfoDialog("School Creation Successful", f"Congratulations, the school was created successfully! Its school ID is: {school_id}"))
+            self.school_created = True
+            self.load_user_login()
         
 
 class HomePage:
