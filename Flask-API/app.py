@@ -107,6 +107,25 @@ bookschema = BookSchema()
 userschema = UserSchema()
 schoolschema = SchoolSchema()
 
+#Utility Functions
+def authenticate_user(id, pw):    
+    if not id or not pw:
+        return {'status': "failed", 'error': "Not all params provided"}
+    
+    user = db.session.get(User, id)
+    
+    if not user:
+        return {'status': "failed", 'error': "Invalid credentials"}
+    
+    pw_hash = user.password_hash
+    
+    try:
+        ph.verify(pw_hash, pw)
+    except argon2.exceptions.VerifyMismatchError:
+        return {'status': "failed", 'error': "Invalid credentials"}
+    
+    return {'status': "success"}
+
 #Define endpoints
 @app.route("/adduser", methods=["POST"])
 def create_new_user():
@@ -223,6 +242,12 @@ def add_book_to_user(user_id):
     status = request.args.get("status")
     creation_datetime = datetime.now()
 
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+
+    if authentication['status'] == "failed":
+        return {"error": "Invalid credentials"}, 403
+
     if not name or not status:
         return {"error": "Not all required fields provided"}, 400
 
@@ -245,6 +270,12 @@ def add_book_to_user(user_id):
 def remove_book_from_user(user_id, book_id):
     user = db.session.get(User, user_id)
     book = db.session.get(Book, book_id)
+
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+
+    if authentication['status'] == "failed":
+        return {'error': "Invalid credentials"}, 403
 
     db.session.delete(book)
 
@@ -276,6 +307,12 @@ def main_book_search(book_name, city, book_edition=1):
 @app.route("/from/<int:giver_id>/to/<string:school_name>/pledge/<string:book_name>", methods=["GET"])
 @app.route("/from/<int:giver_id>/to/<string:school_name>/pledge/<string:book_name>/edition/<int:book_edition>", methods=["GET"])
 def pledge_book(giver_id, school_name, book_name, book_edition=1):
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+
+    if authentication['status'] == "failed":
+        return {'error': "Invalid credentials"}, 403
+
     earliest_receiver = User.query.filter_by(school=school_name).join(Book).filter(Book.name == book_name, Book.edition == str(book_edition), Book.status == "wanted").order_by(Book.creation_datetime).first()
 
     target_book = Book.query.filter_by(name=book_name, edition=str(book_edition), status="wanted").join(User).filter(User.id == earliest_receiver.id).first()
@@ -293,6 +330,12 @@ def pledge_book(giver_id, school_name, book_name, book_edition=1):
 def deliver_book(book_id):
     giver_book = db.session.get(Book, book_id)
 
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+
+    if authentication['status'] == "failed":
+        return {"error": "Invalid credentials"}, 403
+
     receiver_book = Book.query.filter_by(name=giver_book.name, edition=str(giver_book.edition)).join(User).filter(User.school == giver_book.pledged_school).order_by(Book.creation_datetime).first()
 
     receiver_book.status = "delivered"
@@ -306,6 +349,12 @@ def deliver_book(book_id):
 def confirm_book_delivery(book_id):
     book = db.session.get(Book, book_id)
 
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+
+    if authentication['status'] == "failed":
+        return {"error": "Invalid credentials"}, 403
+
     book.status = "owned"
 
     db.session.commit()
@@ -315,6 +364,12 @@ def confirm_book_delivery(book_id):
 @app.route("/user/<int:user_id>", methods=["GET"])
 def get_user_info(user_id):
     user = db.session.get(User, user_id)
+
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+    
+    if authentication['status'] == "failed":
+        return {"error": "Invalid credentials"}, 403
 
     return_data = {}
     return_data['name'] = user.name
@@ -330,22 +385,15 @@ def authuser():
     userid = int(credentials.get("userid"))
     password = str(credentials.get("password"))
 
-    if not userid or not password:
-        return {"error": "Not all required data provided"}, 400
+    result = authenticate_user(userid, password)
 
-    user = db.session.get(User, userid)
-
-    if not user:
-        return {"error": "Invalid credentials"}, 401
-    
-    pw_hash = user.password_hash
-
-    try:
-        ph.verify(pw_hash, password)
-    except argon2.exceptions.VerifyMismatchError:
-        return {"error": "Invalid credentials"}, 401
-
-    return {"message": "User successfully authorized"}, 200
+    if result['status'] == "success":
+        return {"message": "User successfully authorized"}, 200
+    elif result['status'] == "failed":
+        if result['error'] == "Not all params provided":
+            return {"error": "Not all required data provided"}, 400
+        elif result['error'] == "Invalid credentials":
+            return {"error": "Invalid credentials"}, 401
 
 @app.route("/user/<int:user_id>/books", methods=["GET"])
 def get_user_books(user_id):

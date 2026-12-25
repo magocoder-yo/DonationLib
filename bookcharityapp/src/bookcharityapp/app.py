@@ -63,6 +63,7 @@ class BookCharityApp(toga.App):
 
     def load_main_page_template(self):
         userID = int(self.user_login_id_input.value)
+        userPW = str(self.user_login_pw_input.value)
         
         self.main_box.clear()
 
@@ -70,10 +71,10 @@ class BookCharityApp(toga.App):
 
         self.main_page_box = toga.Box(direction=COLUMN, flex=1, background_color=rgb(255, 255, 255))
 
-        self.home_page_instance = HomePage(userID, self.main_page_box, self)
-        self.library_page_instance = LibraryPage(userID, self.main_page_box, self)
-        self.map_page_instance = MapPage(userID, self.main_page_box, self)
-        self.account_page_instance = AccountPage(userID, self.main_page_box, self)
+        self.home_page_instance = HomePage(userID, userPW, self.main_page_box, self)
+        self.library_page_instance = LibraryPage(userID, userPW, self.main_page_box, self)
+        self.map_page_instance = MapPage(userID, userPW, self.main_page_box, self)
+        self.account_page_instance = AccountPage(userID, userPW, self.main_page_box, self)
 
         self.bottom_bar = toga.Box(direction=ROW, background_color=rgb(255, 255, 255), height=32)
         self.home_button = toga.Button(icon=toga.Icon("res/icons/home"), on_press=self.home_page_instance.load_page, flex=0.25, height=32)
@@ -369,8 +370,9 @@ class BookCharityApp(toga.App):
         
 
 class HomePage:
-    def __init__(self, userID, main_page_box, app):
+    def __init__(self, userID, userPW, main_page_box, app):
         self.userID = userID
+        self.userPW = userPW
         self.main_page_box = main_page_box
         self.app = app
 
@@ -381,8 +383,9 @@ class HomePage:
         self.main_page_box.add(label)
 
 class LibraryPage:
-    def __init__(self, userID, main_page_box, app):
+    def __init__(self, userID, userPW, main_page_box, app):
         self.userID = userID
+        self.userPW = userPW
         self.main_page_box = main_page_box
         self.app = app
 
@@ -392,7 +395,9 @@ class LibraryPage:
     def load_page(self, widget):
         self.main_page_box.clear()
 
-        self.user_info = requests.get(f"{SERVER_URL}/user/{self.userID}").json()
+        credentials = {'user_id': self.userID, 'user_pw': self.userPW}
+
+        self.user_info = requests.get(f"{SERVER_URL}/user/{self.userID}", json=credentials).json()
 
         lib_header = toga.Label("Your books:", font_weight="bold", text_align="center", font_size=23)
         self.main_page_box.add(lib_header)
@@ -474,8 +479,9 @@ class LibraryPage:
             return
         
         params = {'name': self.name_input.value, 'grade_level': self.grade_level, 'edition': self.edition, 'status': self.status_input.value.name}
+        credentials = {'user_id': self.userID, 'user_pw': self.userPW}
 
-        response = requests.post(f"{SERVER_URL}/user/{self.userID}/addbook", params=params)
+        response = requests.post(f"{SERVER_URL}/user/{self.userID}/addbook", params=params, json=credentials)
 
         if response.status_code == 201:
             #Success
@@ -604,11 +610,13 @@ class Book(toga.Box):
     async def pledge_book(self, widget):
         user_info = self.parent_instance.user_info
         target_school = widget.text[19:]
+
+        credentials = {'user_id': self.parent_instance.userID, 'user_pw': self.parent_instance.userPW}
         
         if self.book_data['edition'] == 1:
-            response = requests.get(f"{SERVER_URL}/from/{self.parent_instance.userID}/to/{target_school}/pledge/{self.book_data['name']}")
+            response = requests.get(f"{SERVER_URL}/from/{self.parent_instance.userID}/to/{target_school}/pledge/{self.book_data['name']}", json=credentials)
         else:
-            response = requests.get(f"{SERVER_URL}/from/{self.parent_instance.userID}/to/{target_school}/pledge/{self.book_data['name']}/edition/{self.book_data['edition']}")
+            response = requests.get(f"{SERVER_URL}/from/{self.parent_instance.userID}/to/{target_school}/pledge/{self.book_data['name']}/edition/{self.book_data['edition']}", json=credentials)
 
         if response.status_code != 200:
             await self.parent_instance.app.main_window.dialog(
@@ -626,7 +634,9 @@ class Book(toga.Box):
         user_ID = self.parent_instance.userID
         book_ID = self.book_data['id']
 
-        response = requests.post(f"{SERVER_URL}/user/{user_ID}/removebook/{book_ID}")
+        credentials = {'user_id': user_ID, 'user_pw': self.parent_instance.userPW}
+
+        response = requests.post(f"{SERVER_URL}/user/{user_ID}/removebook/{book_ID}", json=credentials)
 
         if response.status_code != 200:
             await self.parent_instance.app.main_window.dialog(
@@ -643,7 +653,9 @@ class Book(toga.Box):
     async def deliver_book(self, widget):
         book_ID = self.book_data['id']
 
-        response = requests.post(f"{SERVER_URL}/deliver_book/{book_ID}")
+        credentials = {'user_id': self.parent_instance.userID, 'user_pw': self.parent_instance.userPW}
+
+        response = requests.post(f"{SERVER_URL}/deliver_book/{book_ID}", json=credentials)
 
         if response.status_code != 200:
             await self.parent_instance.app.main_window.dialog(
@@ -660,7 +672,9 @@ class Book(toga.Box):
     async def confirm_delivery(self, widget):
         book_ID = self.book_data['id']
 
-        response = requests.post(f"{SERVER_URL}/confirm_delivery/{book_ID}")
+        credentials = {'user_id': self.parent_instance.userID, 'user_pw': self.parent_instance.userPW}
+
+        response = requests.post(f"{SERVER_URL}/confirm_delivery/{book_ID}", json=credentials)
 
         if response.status_code != 200:
             await self.parent_instance.app.main_window.dialog(
@@ -675,8 +689,9 @@ class Book(toga.Box):
         return
 
 class MapPage:
-    def __init__(self, userID, main_page_box, app):
+    def __init__(self, userID, userPW, main_page_box, app):
         self.userID = userID
+        self.userPW = userPW
         self.main_page_box = main_page_box
         self.app = app
 
@@ -687,43 +702,49 @@ class MapPage:
         self.main_page_box.add(label)
 
 class AccountPage:
-    def __init__(self, userID, main_page_box, app):
+    def __init__(self, userID, userPW, main_page_box, app):
         self.userID = userID
+        self.userPW = userPW
         self.main_page_box = main_page_box
         self.app = app
 
     def load_page(self, widget):
         self.main_page_box.clear()
 
-        response = requests.get(f"{SERVER_URL}/user/{self.userID}").json()
+        credentials = {'user_id': self.userID, 'user_pw': self.userPW}
+
+        response = requests.get(f"{SERVER_URL}/user/{self.userID}", json=credentials)
+
+        if response.status_code == 200:
+            user_info = response.json()
 
         label = toga.Label("Account Information", font_weight="bold", text_align="center", font_size=23)
         self.main_page_box.add(label)
 
         name_box = toga.Box(direction=ROW, margin=(5,10))
         name_label = toga.Label("User Name:", font_weight="bold")
-        name_value = toga.Label(response['name'])
+        name_value = toga.Label(user_info['name'])
         name_box.add(name_label)
         name_box.add(name_value)
         self.main_page_box.add(name_box)
 
         grade_box = toga.Box(direction=ROW, margin=(5,10))
         grade_label = toga.Label("Grade Level:", font_weight="bold")
-        grade_value = toga.Label(str(response['grade_level']))
+        grade_value = toga.Label(str(user_info['grade_level']))
         grade_box.add(grade_label)
         grade_box.add(grade_value)
         self.main_page_box.add(grade_box)
 
         school_box = toga.Box(direction=ROW, margin=(5,10))
         school_label = toga.Label("School:", font_weight="bold")
-        school_value = toga.Label(response['school'])
+        school_value = toga.Label(user_info['school'])
         school_box.add(school_label)
         school_box.add(school_value)
         self.main_page_box.add(school_box)
 
         city_box = toga.Box(direction=ROW, margin=(5,10))
         city_label = toga.Label("City:", font_weight="bold")
-        city_value = toga.Label(response['city'])
+        city_value = toga.Label(user_info['city'])
         city_box.add(city_label)
         city_box.add(city_value)
         self.main_page_box.add(city_box)
