@@ -91,11 +91,13 @@ userschema = UserSchema()
 #Define endpoints
 @app.route("/adduser", methods=["POST"])
 def create_new_user():
-    name = str(request.args.get("name"))
-    grade_level = int(request.args.get("grade_level"))
-    school = str(request.args.get("school"))
-    city = str(request.args.get("city"))
-    password_hash = ph.hash(request.args.get("password"))
+    user_info = request.get_json()
+
+    name = str(user_info.get("name"))
+    city = str(user_info.get("city"))
+    account_type = str(user_info.get("account_type"))
+    
+    password_hash = ph.hash(user_info.get("password"))
 
     if not name or not city or not password_hash:
         return {"error": "Not all required fields provided"}, 400
@@ -107,19 +109,38 @@ def create_new_user():
     else:
         user_id = prev_user_id + 1
 
-    new_user = User(
-        id = user_id,
-        name = name,
-        grade_level = grade_level,
-        school = school,
-        city = city,
-        password_hash = password_hash
-    )
+    if account_type == "student":
+        school = str(user_info.get("school"))
+        grade_level = int(user_info.get("grade_level"))
+
+        new_user = User(
+            id = user_id,
+            name = name,
+            grade_level = grade_level,
+            school = school,
+            city = city,
+            password_hash = password_hash
+        )
+    else:
+        new_user = User(
+            id = user_id,
+            name = name,
+            city = city,
+            password_hash = password_hash
+        )
 
     db.session.add(new_user)
     db.session.commit()
 
     return {"message": "User added successfully", "user_id": user_id}, 201
+
+@app.route("/addschool", methods=["POST"])
+def create_new_school():
+    school_info = request.get_json()
+
+    name = str(school_info.get("name"))
+    city = str(school_info.get("city"))
+
 
 @app.route("/user/<int:user_id>/addbook", methods=["POST"])
 def add_book_to_user(user_id):

@@ -7,65 +7,7 @@ import json
 from pathlib import Path
 
 SERVER_URL = "http://127.0.0.1:5000"
-
-def assert_params_match_constraints(params, constraints):
-    errors = dict()
-
-    if not params or not constraints:
-        return errors
     
-    for param_key, param_value in params.items():
-        param_constraints = constraints.get(param_key).split(";")
-
-        for constraint in param_constraints:
-            if constraint == "int":
-                try: 
-                    params[param_key] = int(param_value)
-                except ValueError:
-                    errors[param_key] = "Not type int"
-            elif constraint == "str":
-                try:
-                    params[param_key] = str(param_value)
-                except ValueError:
-                    errors[param_key] = "Not type str"
-            elif constraint == "has_length":
-                if len(str(param_value)) == 0:
-                    errors[param_key] = "Empty value"
-
-    return errors
-
-async def send_request(route, main_window, type="GET", params=None, json=None, param_constraints=None):
-    url = SERVER_URL + route
-
-    if param_constraints:
-        assertion = assert_params_match_constraints(params, param_constraints) | assert_params_match_constraints(json, param_constraints)
-
-    if len(assertion) != 0:
-        return {'result': "failed_assertion", 'data': assertion}
-
-    if type == "GET":
-        response = requests.get(url, params=params, json=json)
-    elif type == "POST":
-        response = requests.post(url, params=params, json=json)
-
-    if response.status_code == 500:
-        await main_window.dialog(
-            toga.InfoDialog("Server Error", "An error occurred on the server, please try again later!")
-        )
-        return {'result': "web_error", 'data': response}
-    elif response.status_code == 401:
-        await main_window.dialog(
-            toga.InfoDialog("Invalid credentials", "The provided credentials are invalid!")
-        )
-        return {'result': "web_error", 'data': response}
-    elif response.status_code != 200 and response.status_code != 201:
-        await main_window.dialog(
-            toga.InfoDialog("Unknown Error", "An unknown error occured.")
-        )
-        return {'result': "web_error", 'data': response}
-
-    return {'result': "success", 'data': response}
-
 class BookCharityApp(toga.App):
     def startup(self):
         self.main_box = toga.Box(direction=COLUMN)
@@ -155,23 +97,30 @@ class BookCharityApp(toga.App):
         userPW = self.user_login_pw_input.value
         
         login_info = {'userid': userID, 'password': userPW}
-        param_constraints = {'userid': "int;has_length", 'password': "has_length"}
 
-        response = await send_request("/authuser", self.main_window, type="POST", json=login_info, param_constraints=param_constraints)
+        if not userID:
+            await self.main_window.dialog(toga.InfoDialog("Bad Input", "No User ID was provided, please enter a user ID!"))
+            return
+        elif not userPW:
+            await self.main_window.dialog(toga.InfoDialog("Bad Input", "No password was provided, please enter a password!"))
+            return
 
-        if response['result'] == "success":
+        try:
+            int(userID)
+        except ValueError:
+            await self.main_window.dialog(toga.InfoDialog("Bad Input", "The User ID provided is not a number, please enter a valid user ID!"))
+            return
+        
+        response = requests.post(f"{SERVER_URL}/authuser", json=login_info)
+
+        if response.status_code == 200:
             self.load_main_page_template()
-        elif response['result'] == "failed_assertion":
-            errors = response['data']
-            if errors.get('userid') == "Not type int":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "The User ID provided is not a number, please enter a valid user ID!"))
-            elif errors.get('userid') == "Empty value":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "No User ID was provided, please enter a user ID!"))
-            elif errors.get('password') == "Empty value":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "No password was provided, please enter a password!"))
+                
 
     async def choose_account_type_on_creation(self, widget):
         self.main_box.clear()
+
+        self.account_created = False
 
         self.title_label = toga.Label("Set Account Type", font_weight="bold", font_size=23, align_items="center", text_align="center", margin=(10,10))
         self.main_box.add(self.title_label)
@@ -330,7 +279,7 @@ class BookCharityApp(toga.App):
         self.main_box.add(self.school_email_box)
         self.main_box.add(self.school_website_box)
 
-        self.finalize_schoolAdmin_setup_button = toga.Button("Compete Setup", on_press=self.confirm_create_schoolAdmin_account, align_items="center", text_align="center", margin=(0,10))
+        self.finalize_schoolAdmin_setup_button = toga.Button("Complete Setup", on_press=self.confirm_create_schoolAdmin_account, align_items="center", text_align="center", margin=(0,10))
         self.main_box.add(self.finalize_schoolAdmin_setup_button)
 
     async def confirm_create_account(self, widget):
@@ -340,41 +289,63 @@ class BookCharityApp(toga.App):
         account_info["city"] = self.account_city_input.value
         account_info["password"] = self.account_pw_input.value
         account_info["account_type"] = self.account_type
-        param_constraints = {'name': "has_length", 'city': "has_length", 'password': "has_length"}
+
+        if not self.account_name_input.value or not self.account_city_input.value or not self.account_pw_input.value:
+            await self.main_window.dialog(toga.InfoDialog("Bad Input", "Not all the required information has been entered, please fill out all fields!"))
+            return
 
         if self.account_type == "student":
             account_info["grade_level"] = self.account_grade_level_input.value
             account_info["school"] = self.account_school_input.value
-            param_constraints['grade_level'] = "int;has_length"
-            param_constraints['school'] = "has_length"
+        
+            if not self.account_grade_level_input.value or not self.account_school_input.value:
+                await self.main_window.dialog(toga.InfoDialog("Bad Input", "Not all the required information has been entered, please fill out all fields!"))
+                return
 
-        response = await send_request("/adduser", json=account_info)
+        response = requests.post(f"{SERVER_URL}/adduser", json=account_info)
 
-        if response['result'] == "success":
-            result = response.get('data').json()
-            user_id = result["user_id"]
-            await self.main_window.dialog(
-                toga.InfoDialog("Account Creation Successful", f"Congratulations, you successfully created an account! IMPORTANT: You will log in using your user ID, which is the following: {user_id}")
-            )
+        if response.status_code == 201:
+            user_id = response.json().get("user_id")
+            await self.main_window.dialog(toga.InfoDialog("Account Creation Successful", f"Congratulations, you successfully created an account! IMPORTANT: You will log in using your user ID, which is the following: {user_id}"))
+            self.account_created = True
             self.load_user_login()
-            
-        elif response['result'] == "failed_assertion":
-            errors = response['data']
-            if errors.get("name") == "Empty value":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "No name was provided, please enter your name!"))
-            elif errors.get("city") == "Empty value":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "No city was provided, please enter your city of residence!"))
-            elif errors.get("password") == "Empty value":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "No password was provided, please enter your password!"))
-            elif errors.get("grade_level") == "Not type int":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "The grade level entered is not a valid number, please enter your grade level!"))
-            elif errors.get("grade_level") == "Empty value":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "No grade level was provided, please enter your grade level!"))
-            elif errors.get("school") == "Empty value":
-                await self.main_window.dialog(toga.InfoDialog("Bad Input", "No school was provided, please enter your school!"))
 
     async def confirm_create_schoolAdmin_account(self, widget):
-        pass
+        account_info = {}
+        school_info = {}
+
+        account_info["name"] = self.account_name_input.value
+        account_info["city"] = self.account_city_input.value
+        account_info["password"] = self.account_pw_input.value
+        account_info["account_type"] = self.account_type
+
+        school_info["name"] = self.school_name_input.value
+        school_info["address"] = self.school_address_input.value
+        school_info["phone"] = self.school_phone_input.value
+        school_info["email"] = self.school_email_input.value
+
+        if self.school_variations_input.value:
+            school_info["variations"] = self.school_variations_input.value
+
+        if self.school_website_input.value:
+            school_info["website"] = self.school_website_input.value
+
+        if not self.account_created:
+            if not self.account_name_input.value or not self.account_city_input.value or not self.account_pw_input.value:
+                await self.main_window.dialog(toga.InfoDialog("Bad Input", "Not all the required information has been entered, please fill out all fields!"))
+                return
+            
+            account_response = requests.post(f"{SERVER_URL}/adduser", json=account_info)
+
+            if account_response.status_code == 201:
+                user_id = account_response.json().get("user_id")
+                await self.main_window.dialog(toga.InfoDialog("Account Creation Successful", f"Congratulations, you successfully created an account! IMPORTANT: You will log in using your user ID, which is the following: {user_id}"))
+                self.account_created = True
+                self.schoolAdminID = user_id
+
+        school_info["schoolAdminID"] = self.schoolAdminid
+        school_response = requests.post(f"{SERVER_URL}/addschool", json=school_info)
+        
 
 class HomePage:
     def __init__(self, userID, main_page_box, app):
