@@ -438,6 +438,8 @@ class LibraryPage:
         add_button_box.add(add_button)
         self.main_page_box.add(add_button_box)
 
+        self.account_type = self.user_info['account_type']
+
         self.show_books_from_cache()
 
     def show_books_from_cache(self):
@@ -487,7 +489,10 @@ class LibraryPage:
 
         status_box = toga.Box(direction=COLUMN, margin=(5,10))
         status_label = toga.Label("Status:", font_weight="bold")
-        self.status_input = toga.Selection(items=[{'formal_name': 'In Possesion', 'name': 'owned'}, {'formal_name': 'Desired', 'name': 'wanted'}], accessor='formal_name')
+        if self.account_type == "student":
+            self.status_input = toga.Selection(items=[{'formal_name': 'In Possesion', 'name': 'owned'}, {'formal_name': 'Desired', 'name': 'wanted'}], accessor='formal_name')
+        else:
+            self.status_input = toga.Selection(items=[{'formal_name': 'In Possesion', 'name': 'owned'}], accessor='formal_name')
         status_box.add(status_label)
         status_box.add(self.status_input)
         self.main_page_box.add(status_box)
@@ -557,7 +562,7 @@ class Book(toga.Box):
         elif book_data['status'] == "wanted":
             status_label = toga.Label("Requested", color=rgb(100, 20, 20), flex=1, font_weight="bold")
         elif book_data['status'] == "fulfilling":
-            status_label = toga.Label(f"Promised to {book_data["pledged_school"]}, not yet fulfilled", color=rgb(100, 100, 20), flex=1, font_weight="bold")
+            status_label = toga.Label(f"Promised to {book_data["pledged_school"]}, not yet fulfilled", color=rgb(100, 100, 20), flex=1, font_weight="bold")          
         elif book_data['status'] == "in fulfillment":
             status_label = toga.Label("Donation pledged, not yet delivered", color=rgb(100, 100, 20), flex=1, font_weight="bold")
         elif book_data['status'] == "donated":
@@ -569,6 +574,31 @@ class Book(toga.Box):
         status_box.add(status_static_label)
         status_box.add(status_label)
         info_box.add(status_box)
+
+        #School Info
+        if book_data['status'] == "fulfilling":
+            credentials = {'user_id': self.parent_instance.userID, 'user_pw': self.parent_instance.userPW}
+            school_info = requests.get(f"{SERVER_URL}/school_info/{book_data["pledged_school"]}/city/{self.parent_instance.user_info['city']}", json=credentials).json()
+            
+            #School Contact Info
+            school_box = toga.Box(direction=COLUMN, margin=(5,0))
+            school_label = toga.Label("Contact Info:", font_weight="bold", font_size=13)
+            school_address = toga.Label(f"Address: {school_info['address']}")
+            school_city = toga.Label(f"City: {school_info['city']}")
+            school_phone = toga.Label(f"Phone Number: {school_info['phone']}")
+            school_email = toga.Label(f"Email Address: {school_info['email']}")
+            school_box.add(school_label)
+            school_box.add(school_address)
+            school_box.add(school_city)
+            school_box.add(school_phone)
+            school_box.add(school_email)
+            
+            #Add Website Info if available
+            if school_info['website']:
+                school_website = toga.Label(f"Website: {school_info['website']}")
+                school_box.add(school_website)    
+
+            info_box.add(school_box)
 
         #Buttons in button_box
         if book_data['status'] == "owned":
@@ -617,17 +647,44 @@ class Book(toga.Box):
             empty_label = toga.Label("There is currently no location to donate this book in your city. Feel free to try again in a few days.", text_align="center", flex=1)
             self.parent_instance.main_page_box.add(empty_label)
         else:
-            for school_name, school_num in self.candidate_donation_schools.items():
+            for school_name, school_info in self.candidate_donation_schools.items():
+                credentials = {'user_id': self.parent_instance.userID, 'user_pw': self.parent_instance.userPW}
+                school_full_info = requests.get(f"{SERVER_URL}/school_info/admin_id/{school_info[1]}", json=credentials).json()
+
+                #Basic School Box Widgets
                 school_box = toga.Box(direction=ROW, background_color=rgb(240, 240, 240), margin=(5,2))
                 school_info_box = toga.Box(direction=COLUMN, flex=0.7)
                 school_button_box = toga.Box(flex=0.3)
-                school_name_label = toga.Label(f"School Name: {school_name}", font_weight="bold", font_size=15)
-                school_num_label = toga.Label(f"Number of students who need this book: {str(school_num)}")
+                school_name_label = toga.Label(school_name, font_weight="bold", font_size=17)
+                school_num_label = toga.Label(f"Number of students who need this book: {str(school_info[0])}", font_size=12)
                 school_pledge_button = toga.Button(f"Pledge donation to {school_name}", on_press=self.pledge_book, flex=1)
 
+                #Add basic school box widgets
                 school_info_box.add(school_name_label)
                 school_info_box.add(school_num_label)
                 school_button_box.add(school_pledge_button)
+
+                #School Contact Info
+                school_contact_info_box = toga.Box(direction=COLUMN, margin=(5,0))
+                school_contact_info_label = toga.Label("Contact Info:", font_weight="bold", font_size=13)
+                school_contact_info_address = toga.Label(f"Address: {school_full_info['address']}")
+                school_contact_info_city = toga.Label(f"City: {school_full_info['city']}")
+                school_contact_info_phone = toga.Label(f"Phone Number: {school_full_info['phone']}")
+                school_contact_info_email = toga.Label(f"Email Address: {school_full_info['email']}")
+                school_contact_info_box.add(school_contact_info_label)
+                school_contact_info_box.add(school_contact_info_address)
+                school_contact_info_box.add(school_contact_info_city)
+                school_contact_info_box.add(school_contact_info_phone)
+                school_contact_info_box.add(school_contact_info_email)
+
+                #Add Website Info if available
+                if school_full_info['website']:
+                    school_contact_info_website = toga.Label(f"Website: {school_full_info['website']}")
+                    school_contact_info_box.add(school_contact_info_website)
+
+                #Add Contact Info to school info portion
+                school_info_box.add(school_contact_info_box)
+
                 school_box.add(school_info_box)
                 school_box.add(school_button_box)
                 self.schools_box.add(school_box)
@@ -750,6 +807,7 @@ class AccountPage:
         label = toga.Label("Account Information", font_weight="bold", text_align="center", font_size=23)
         self.main_page_box.add(label)
 
+        #Account Name
         name_box = toga.Box(direction=ROW, margin=(5,10))
         name_label = toga.Label("User Name:", font_weight="bold")
         name_value = toga.Label(user_info['name'])
@@ -757,26 +815,95 @@ class AccountPage:
         name_box.add(name_value)
         self.main_page_box.add(name_box)
 
-        grade_box = toga.Box(direction=ROW, margin=(5,10))
-        grade_label = toga.Label("Grade Level:", font_weight="bold")
-        grade_value = toga.Label(str(user_info['grade_level']))
-        grade_box.add(grade_label)
-        grade_box.add(grade_value)
-        self.main_page_box.add(grade_box)
+        if user_info['account_type'] == "student":
+            #Account Grade Level
+            grade_box = toga.Box(direction=ROW, margin=(5,10))
+            grade_label = toga.Label("Grade Level:", font_weight="bold")
+            grade_value = toga.Label(str(user_info['grade_level']))
+            grade_box.add(grade_label)
+            grade_box.add(grade_value)
+            self.main_page_box.add(grade_box)
 
-        school_box = toga.Box(direction=ROW, margin=(5,10))
-        school_label = toga.Label("School:", font_weight="bold")
-        school_value = toga.Label(user_info['school'])
-        school_box.add(school_label)
-        school_box.add(school_value)
-        self.main_page_box.add(school_box)
+            #Account School Name
+            school_box = toga.Box(direction=ROW, margin=(5,10))
+            school_label = toga.Label("School:", font_weight="bold")
+            school_value = toga.Label(user_info['school'])
+            school_box.add(school_label)
+            school_box.add(school_value)
+            self.main_page_box.add(school_box)
 
+        #Account City of Residence
         city_box = toga.Box(direction=ROW, margin=(5,10))
-        city_label = toga.Label("City:", font_weight="bold")
+        city_label = toga.Label("City of Residence:", font_weight="bold")
         city_value = toga.Label(user_info['city'])
         city_box.add(city_label)
         city_box.add(city_value)
         self.main_page_box.add(city_box)
+
+        if user_info['account_type'] == "schoolAdmin":
+            school_label = toga.Label("Managed School Information", font_weight="bold", text_align="center", font_size=23)
+            self.main_page_box.add(school_label)
+
+            response = requests.get(f"{SERVER_URL}/school_info/admin_id/{self.userID}", json=credentials)
+
+            if response.status_code == 200:
+                school_info = response.json()
+
+            #School Name
+            school_name_box = toga.Box(direction=ROW, margin=(5,10))
+            school_name_label = toga.Label("Name:", font_weight="bold")
+            school_name_value = toga.Label(school_info['name'])
+            school_name_box.add(school_name_label)
+            school_name_box.add(school_name_value)
+            self.main_page_box.add(school_name_box)
+
+            #School Address
+            school_address_box = toga.Box(direction=ROW, margin=(5,10))
+            school_address_label = toga.Label("Address:", font_weight="bold")
+            school_address_value = toga.Label(school_info['address'])
+            school_address_box.add(school_address_label)
+            school_address_box.add(school_address_value)
+            self.main_page_box.add(school_address_box)
+
+            #School Phone
+            school_phone_box = toga.Box(direction=ROW, margin=(5,10))
+            school_phone_label = toga.Label("Phone Number:", font_weight="bold")
+            school_phone_value = toga.Label(school_info['phone'])
+            school_phone_box.add(school_phone_label)
+            school_phone_box.add(school_phone_value)
+            self.main_page_box.add(school_phone_box)
+
+            #School Email
+            school_email_box = toga.Box(direction=ROW, margin=(5,10))
+            school_email_label = toga.Label("Email Address:", font_weight="bold")
+            school_email_value = toga.Label(school_info['email'])
+            school_email_box.add(school_email_label)
+            school_email_box.add(school_email_value)
+            self.main_page_box.add(school_email_box)
+
+            if school_info['website']:
+                school_website_box = toga.Box(direction=ROW, margin=(5,10))
+                school_website_label = toga.Label("Website URL:", font_weight="bold")
+                school_website_value = toga.Label(school_info['website'])
+                school_website_box.add(school_website_label)
+                school_website_box.add(school_website_value)
+                self.main_page_box.add(school_website_box)
+
+            if school_info['aliases']:
+                school_aliases_box = toga.Box(direction=ROW, margin=(5,10))
+                school_aliases_label = toga.Label("School Aliases/Variations:", font_weight="bold")
+                school_aliases_value = toga.Label(school_info['aliases'])
+                school_aliases_box.add(school_aliases_label)
+                school_aliases_box.add(school_aliases_value)
+                self.main_page_box.add(school_aliases_box)
+
+            #School City
+            school_city_box = toga.Box(direction=ROW, margin=(5,10))
+            school_city_label = toga.Label("City:", font_weight="bold")
+            school_city_value = toga.Label(school_info['city'])
+            school_city_box.add(school_city_label)
+            school_city_box.add(school_city_value)
+            self.main_page_box.add(school_city_box)
 
 def main():
     return BookCharityApp()

@@ -337,7 +337,7 @@ def main_book_search(book_name, city, book_edition=1):
     schools_need_list = {}
     for receiver in possible_receivers:
         try:
-            school_stu_needed_count = schools_need_list[receiver.school]
+            school_stu_needed_count = schools_need_list[receiver.school][0]
         except KeyError:
             school_stu_needed_count = 0
 
@@ -346,7 +346,8 @@ def main_book_search(book_name, city, book_edition=1):
         else:
             school_stu_needed_count = 1
 
-        schools_need_list[receiver.school] = school_stu_needed_count
+        school_adminID = School.query.filter_by(name=receiver.school, city=city).first().schoolAdminID
+        schools_need_list[receiver.school] = [school_stu_needed_count, school_adminID]
 
     return jsonify(schools_need_list), 200
 
@@ -422,7 +423,50 @@ def get_user_info(user_id):
     return_data['grade_level'] = user.grade_level
     return_data['school'] = user.school
     return_data['city'] = user.city
+    return_data['account_type'] = user.account_type
 
+    return jsonify(return_data), 200
+
+@app.route("/school_info/admin_id/<int:admin_id>", methods=["GET"])
+def get_school_info(admin_id):
+    school = School.query.filter_by(schoolAdminID=admin_id).first()
+
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+
+    if authentication['status'] == "failed":
+        return {'error': "Invalid credentials"}, 403
+
+    return_data = {}
+    return_data['name'] = school.name
+    return_data['address'] = school.address
+    return_data['phone'] = school.phone
+    return_data['email'] = school.email
+    return_data['website'] = school.website
+    return_data['aliases'] = school.aliases
+    return_data['city'] = school.city
+
+    return jsonify(return_data), 200
+
+@app.route("/school_info/<string:school_name>/city/<string:city>", methods=["GET"])
+def get_school_info_from_name(school_name, city):
+    school = School.query.filter_by(name=school_name, city=city).first()
+
+    credentials = request.get_json()
+    authentication = authenticate_user(credentials.get("user_id"), credentials.get("user_pw"))
+    
+    if authentication['status'] == "failed":
+        return {'error': "Invalid credentials"}, 403
+    
+    return_data = {}
+    return_data['name'] = school.name
+    return_data['address'] = school.address
+    return_data['phone'] = school.phone
+    return_data['email'] = school.email
+    return_data['website'] = school.website
+    return_data['aliases'] = school.aliases
+    return_data['city'] = school.city
+    
     return jsonify(return_data), 200
 
 @app.route("/authuser", methods=["POST"])
